@@ -62,8 +62,10 @@ dependencies = [
  "embedded-i18n-catalog",
  "proc-macro2",
  "quote",
+ "serde_json",
  "syn",
  "tempfile",
+ "toml",
 ]
 
 [[package]]
