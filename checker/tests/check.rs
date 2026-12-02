@@ -395,6 +395,29 @@ fn reports_cargo_metadata_failures() {
 }
 
 #[test]
+fn reports_missing_catalog_directory_and_invalid_metadata() {
+    let directory = tempfile::tempdir().unwrap();
+    fixture(
+        directory.path(),
+        "load-path = \"missing\"\n",
+        "i18n!(); fn sample() { t!(\"hello\"); }",
+        &[],
+    );
+    let output = check(directory.path(), &[]);
+    assert!(codes(&output).contains(&"catalog-format".to_string()));
+
+    let invalid = tempfile::tempdir().unwrap();
+    fixture(
+        invalid.path(),
+        "unknown = true\n",
+        "i18n!(); fn sample() { t!(\"hello\"); }",
+        &[("en.json", "{}\n")],
+    );
+    let output = check(invalid.path(), &[]);
+    assert!(codes(&output).contains(&"configuration".to_string()));
+}
+
+#[test]
 fn uses_first_fallback_catalog_and_warns_about_missing_keys() {
     let directory = tempfile::tempdir().unwrap();
     fixture(
