@@ -12,7 +12,7 @@ pub fn load(path: &Path) -> Result<HashMap<String, String>, String> {
     parse(&content)
 }
 
-fn parse(content: &str) -> Result<HashMap<String, String>, String> {
+pub(crate) fn parse(content: &str) -> Result<HashMap<String, String>, String> {
     let table = content
         .parse::<Table>()
         .map_err(|e| format!("TOML parse error: {}", e))?;

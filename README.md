@@ -86,6 +86,7 @@ It is also available on [docs.rs](https://docs.rs/embedded-i18n/latest/embedded_
 - [Build one firmware per language][how-to-build-per-language], with environment overrides and a CI matrix
 - [Use gettext PO files and other formats][how-to-use-po-files]
 - [Ship complete translations][how-to-ship-complete], with strict mode
+- [Check translations in CI](docs/how_to/check_translations_in_ci.md)
 - [Pseudo-localize][how-to-pseudo-localize]
 - [Support right-to-left languages][how-to-right-to-left]
 - [Format dates and times][how-to-format-dates]
@@ -96,6 +97,7 @@ It is also available on [docs.rs](https://docs.rs/embedded-i18n/latest/embedded_
 ### Reference
 
 - [The `t!` macro][reference-t]: grammar, options, result types, placeholders, plural, select, context and compile errors
+- [Catalog checker](docs/reference/catalog_checker.md)
 - [Configuration][reference-configuration]: `i18n!`, `[package.metadata.i18n]`, environment overrides, locale resolution and rebuild tracking
 - [Locale files][reference-locale-files]: JSON, YAML, TOML, PO, MO and Fluent, and their Cargo features
 - [Plural rules][reference-plural-rules]: CLDR categories, supported languages and gettext `Plural-Forms`
@@ -106,6 +108,7 @@ It is also available on [docs.rs](https://docs.rs/embedded-i18n/latest/embedded_
 
 ### Explanation
 
+- [How the checker complements the build](docs/explanation/checker_and_build.md)
 - [How it works][explanation-how-it-works]: compile-time expansion, why `i18n!` comes first, and the ROM and RAM cost
 - [The runtime locale model][explanation-runtime-locale-model]: locale identifiers, per-crate resolution and their limits
 - [Design choices][explanation-design-choices]: compile errors, `Display` values and one embedded locale by default

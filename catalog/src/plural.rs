@@ -405,6 +405,33 @@ impl Parser<'_> {
     }
 }
 
+fn plural_forms_header(header: &str) -> Option<&str> {
+    header.lines().find_map(|line| {
+        let (name, value) = line.split_once(':')?;
+        name.trim()
+            .eq_ignore_ascii_case("Plural-Forms")
+            .then_some(value)
+    })
+}
+
+fn header_value<'a>(line: &'a str, field: &str) -> Option<&'a str> {
+    line.split(';').find_map(|part| {
+        let (name, value) = part.split_once('=')?;
+        (name.trim() == field).then_some(value.trim())
+    })
+}
+
+#[cfg(any(feature = "backend-po", feature = "backend-mo"))]
+pub(crate) fn plural_count(header: &str) -> Option<Result<usize, String>> {
+    let line = plural_forms_header(header)?;
+    Some(
+        header_value(line, "nplurals")
+            .and_then(|value| value.parse::<usize>().ok())
+            .filter(|count| *count > 0)
+            .ok_or_else(|| "Plural-Forms must specify a positive nplurals count".to_string()),
+    )
+}
+
 impl Expression {
     pub fn parse(source: &str) -> Result<Expression, String> {
         let mut parser = Parser {
@@ -420,20 +447,12 @@ impl Expression {
     }
 
     pub fn from_header(header: &str) -> Result<Option<Expression>, String> {
-        let Some(line) = header.lines().find_map(|line| {
-            let (name, value) = line.split_once(':')?;
-            name.trim()
-                .eq_ignore_ascii_case("Plural-Forms")
-                .then_some(value)
-        }) else {
+        let Some(line) = plural_forms_header(header) else {
             return Ok(None);
         };
-        let expression = line
-            .split(';')
-            .find_map(|part| part.trim().strip_prefix("plural"))
-            .and_then(|rest| rest.trim_start().strip_prefix('='))
+        let expression = header_value(line, "plural")
             .ok_or_else(|| format!("missing plural= in Plural-Forms {:?}", line.trim()))?;
-        Expression::parse(expression.trim()).map(Some)
+        Expression::parse(expression).map(Some)
     }
 
     pub fn germanic() -> Expression {

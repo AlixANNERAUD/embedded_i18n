@@ -54,6 +54,7 @@ fn parse(bytes: &[u8]) -> Result<Translations, String> {
         let original = string(originals, index)?;
         let translation = string(translations_offset, index)?;
         if original.is_empty() {
+            translations.plural_count = crate::plural::plural_count(translation);
             translations.plural_rule = Expression::from_header(translation)
                 .map_err(|e| format!("MO parse error: {}", e))?;
             continue;

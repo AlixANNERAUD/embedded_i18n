@@ -12,9 +12,12 @@ pub fn load(path: &Path) -> Result<HashMap<String, String>, String> {
     parse(&content)
 }
 
-fn parse(content: &str) -> Result<HashMap<String, String>, String> {
+pub(crate) fn parse(content: &str) -> Result<HashMap<String, String>, String> {
     let documents =
         YamlLoader::load_from_str(content).map_err(|e| format!("YAML parse error: {}", e))?;
+    if documents.len() > 1 {
+        return Err("YAML parse error: expected one document".to_string());
+    }
     match documents.into_iter().next() {
         None | Some(Yaml::Null) => Ok(HashMap::new()),
         Some(Yaml::Hash(hash)) => flatten(entries("", hash)?),

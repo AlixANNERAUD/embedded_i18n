@@ -1,0 +1,30 @@
+[package]
+name = "embedded-i18n-catalog"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+description = "Shared catalog parsers for embedded-i18n"
+
+[dependencies]
+syn = "3.0"
+quote = "1.0"
+proc-macro2 = "1.0"
+serde_json = { version = "1.0", optional = true }
+yaml-rust2 = { version = "0.13", optional = true }
+toml = { version = "1", default-features = false, features = ["parse", "serde", "std"] }
+fluent-syntax = { version = "0.12", optional = true }
+
+[dev-dependencies]
+tempfile = "3"
+
+[features]
+default = ["backend-json"]
+backend-json = ["dep:serde_json"]
+backend-po = []
+backend-mo = []
+backend-yaml = ["dep:yaml-rust2"]
+backend-toml = []
+backend-fluent = ["dep:fluent-syntax"]

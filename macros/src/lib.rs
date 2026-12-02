@@ -26,95 +26,15 @@ use proc_macro2::{Delimiter, Group, Ident, Literal, Span, TokenStream as TokenSt
 use quote::{ToTokens, quote};
 use syn::{LitCStr, LitStr};
 
-use call::{Call, Key, LocaleArgument};
-use config::{Config, Environment};
-use plural::{Category, Expression};
+use embedded_i18n_catalog::{
+    Translations,
+    call::{Call, Key, LocaleArgument},
+    config::{Config, Environment},
+    load_locale, locale, locale_id, placeholder,
+    plural::{self, Category, Expression},
+};
 
-mod call;
-mod config;
-#[cfg(feature = "backend-fluent")]
-mod fluent;
-#[cfg(feature = "backend-json")]
-mod json;
-mod locale;
-mod locale_id;
-#[cfg(feature = "backend-mo")]
-mod mo;
-mod placeholder;
-#[cfg_attr(
-    not(any(feature = "backend-po", feature = "backend-mo")),
-    allow(dead_code)
-)]
-mod plural;
-#[cfg(feature = "backend-po")]
-mod po;
-#[cfg(feature = "backend-toml")]
-mod toml;
 mod transform;
-#[cfg(any(
-    feature = "backend-json",
-    feature = "backend-yaml",
-    feature = "backend-toml"
-))]
-mod tree;
-#[cfg(feature = "backend-yaml")]
-mod yaml;
-
-pub(crate) const CONTEXT_SEPARATOR: char = '\u{4}';
-
-#[derive(Default)]
-pub(crate) struct Translations {
-    pub messages: HashMap<String, String>,
-    pub plurals: HashMap<String, Vec<String>>,
-    pub plural_rule: Option<plural::Expression>,
-}
-
-impl Translations {
-    fn map_values(&mut self, transform: impl Fn(&str) -> String) {
-        for value in self.messages.values_mut() {
-            *value = transform(value);
-        }
-        for forms in self.plurals.values_mut() {
-            for form in forms {
-                *form = transform(form);
-            }
-        }
-    }
-}
-
-impl From<HashMap<String, String>> for Translations {
-    fn from(messages: HashMap<String, String>) -> Self {
-        Translations {
-            messages,
-            ..Translations::default()
-        }
-    }
-}
-
-type Loader = fn(&Path) -> Result<Translations, String>;
-
-const BACKENDS: &[(&[&str], Loader)] = &[
-    #[cfg(feature = "backend-json")]
-    (json::EXTENSIONS, |path| {
-        json::load(path).map(Translations::from)
-    }),
-    #[cfg(feature = "backend-yaml")]
-    (yaml::EXTENSIONS, |path| {
-        yaml::load(path).map(Translations::from)
-    }),
-    #[cfg(feature = "backend-toml")]
-    (toml::EXTENSIONS, |path| {
-        toml::load(path).map(Translations::from)
-    }),
-    #[cfg(feature = "backend-po")]
-    (po::EXTENSIONS, po::load),
-    #[cfg(feature = "backend-mo")]
-    (mo::EXTENSIONS, mo::load),
-    #[cfg(feature = "backend-fluent")]
-    (fluent::EXTENSIONS, |path| {
-        fluent::load(path).map(Translations::from)
-    }),
-];
 
 struct Locale {
     name: String,
@@ -311,23 +231,6 @@ fn load_catalog(
         files,
         locales,
     })
-}
-
-fn load_locale(path: &Path, locale: &str) -> Result<Option<(PathBuf, Translations)>, String> {
-    for stem in locale::file_stems(locale) {
-        for (extensions, load) in BACKENDS {
-            for extension in *extensions {
-                let file = path.join(format!("{}.{}", stem, extension));
-                if file.is_file() {
-                    return load(&file)
-                        .map(|entries| Some((file.clone(), entries)))
-                        .map_err(|e| format!("{}: {}", file.display(), e));
-                }
-            }
-        }
-    }
-
-    Ok(None)
 }
 
 /// The catalogs of a configuration, one per available locale, in configuration order.

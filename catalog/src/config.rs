@@ -175,6 +175,7 @@ impl Parse for Arguments {
 /// Values read from `[package.metadata.i18n]`.
 #[derive(Default)]
 struct Metadata {
+    unused_allow_list: Vec<String>,
     load_path: Option<String>,
     fallback: Option<Vec<String>>,
     default_locale: Option<String>,
@@ -235,9 +236,12 @@ impl Metadata {
                 "bidi-isolation" => {
                     metadata.bidi_isolation = Some(metadata_bool(key, value).map_err(invalid)?);
                 }
+                "unused-allow-list" => {
+                    metadata.unused_allow_list = metadata_list(key, value).map_err(invalid)?;
+                }
                 _ => {
                     return Err(invalid(format!(
-                        "unknown key `{key}`, expected one of: load-path, fallback, default-locale, available-locales, strict, bidi-isolation"
+                        "unknown key `{key}`, expected one of: load-path, fallback, default-locale, available-locales, strict, bidi-isolation, unused-allow-list"
                     )));
                 }
             }
@@ -303,6 +307,11 @@ impl Environment {
 }
 
 impl Config {
+    /// Keys that may be used outside the source scanned by the checker.
+    pub fn unused_allow_list(manifest_dir: &Path) -> syn::Result<Vec<String>> {
+        Ok(Metadata::read(manifest_dir)?.unused_allow_list)
+    }
+
     /// Resolve the configuration of an `i18n!` call.
     ///
     /// Precedence: environment, then arguments, then `[package.metadata.i18n]`, then defaults.

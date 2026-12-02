@@ -36,6 +36,7 @@ fn parse(content: &str) -> Result<Translations, String> {
         strings.sort_by_key(|(index, _)| *index);
         if id.is_empty() && entry.context.is_none() {
             if let Some((_, header)) = strings.first() {
+                translations.plural_count = crate::plural::plural_count(header);
                 translations.plural_rule = Expression::from_header(header)
                     .map_err(|e| format!("PO parse error: {}", e))?;
             }

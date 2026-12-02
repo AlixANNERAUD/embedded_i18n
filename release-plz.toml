@@ -35,7 +35,7 @@ commit_parsers = [
 name = "embedded-i18n"
 version_group = "embedded-i18n"
 changelog_path = "CHANGELOG.md"
-changelog_include = ["embedded-i18n-macros"]
+changelog_include = ["embedded-i18n-macros", "embedded-i18n-catalog", "embedded-i18n-cli"]
 git_tag_enable = true
 git_tag_name = "v{{ version }}"
 git_release_enable = true
@@ -43,6 +43,20 @@ git_release_name = "v{{ version }}"
 
 [[package]]
 name = "embedded-i18n-macros"
+version_group = "embedded-i18n"
+changelog_update = false
+git_tag_enable = false
+git_release_enable = false
+
+[[package]]
+name = "embedded-i18n-catalog"
+version_group = "embedded-i18n"
+changelog_update = false
+git_tag_enable = false
+git_release_enable = false
+
+[[package]]
+name = "embedded-i18n-cli"
 version_group = "embedded-i18n"
 changelog_update = false
 git_tag_enable = false

@@ -50,7 +50,7 @@ pub enum LocaleArgument {
     /// A string literal, resolved at compile time.
     Literal(LitStr),
     /// Any other expression, resolved at run time.
-    Expr(Expr),
+    Expr(Box<Expr>),
 }
 
 /// A named argument of a call.
@@ -111,8 +111,10 @@ fn given_twice(name: &str, span: Span) -> syn::Error {
     syn::Error::new(span, format!("`{}` is given twice", name))
 }
 
+pub const EXPECTED_KEY: &str = "expected a message key (string or C string literal)";
+
 fn no_key(span: Span) -> syn::Error {
-    syn::Error::new(span, "expected a message key (string or C string literal)")
+    syn::Error::new(span, EXPECTED_KEY)
 }
 
 fn positional(span: Span) -> syn::Error {
@@ -187,7 +189,7 @@ fn parse_reserved(
                     lit: Lit::Str(literal),
                     ..
                 }) => LocaleArgument::Literal(literal),
-                other => LocaleArgument::Expr(other),
+                other => LocaleArgument::Expr(Box::new(other)),
             };
             set(&mut call.locale, name, span, locale)
         }
@@ -414,7 +416,7 @@ mod tests {
         assert!(matches!(call.locale, Some(LocaleArgument::Literal(l)) if l.value() == "fr"));
         let call = parse(quote!("k", locale = user.locale));
         match call.locale {
-            Some(LocaleArgument::Expr(expr)) => assert_eq!(text(&expr), "user . locale"),
+            Some(LocaleArgument::Expr(expr)) => assert_eq!(text(expr.as_ref()), "user . locale"),
             _ => panic!("expected an expression"),
         }
     }

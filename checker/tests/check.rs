@@ -1,0 +1,279 @@
+use std::fs;
+use std::path::Path;
+use std::process::{Command, Output};
+
+fn write(directory: &Path, path: &str, content: &str) {
+    let path = directory.join(path);
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(path, content).unwrap();
+}
+
+fn fixture(directory: &Path, metadata: &str, source: &str, catalogs: &[(&str, &str)]) {
+    write(
+        directory,
+        "Cargo.toml",
+        &format!(
+            "[package]\nname = \"example\"\nversion = \"0.0.0\"\n\
+             [dependencies]\nlocalization = {{ package = \"embedded-i18n\", version = \"0.2\" }}\n\
+             [package.metadata.i18n]\n{metadata}"
+        ),
+    );
+    write(directory, "src/lib.rs", source);
+    for (name, content) in catalogs {
+        write(directory, &format!("locales/{name}"), content);
+    }
+}
+
+fn check(directory: &Path, options: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_cargo-i18n"))
+        .current_dir(directory)
+        .env("EMBEDDED_I18N_LOCALE", "de")
+        .args(["i18n", "check", "--format", "json"])
+        .args(options)
+        .output()
+        .unwrap()
+}
+
+fn diagnostics(output: &Output) -> Vec<serde_json::Value> {
+    serde_json::from_slice::<Vec<serde_json::Value>>(&output.stdout)
+        .unwrap_or_else(|error| panic!("{error}: {output:?}"))
+}
+
+fn codes(output: &Output) -> Vec<String> {
+    diagnostics(output)
+        .iter()
+        .map(|entry| entry["code"].as_str().unwrap().to_string())
+        .collect()
+}
+
+#[test]
+fn checks_source_coverage_and_reports_locations() {
+    let directory = tempfile::tempdir().unwrap();
+    fixture(
+        directory.path(),
+        "unused-allow-list = [\"external\"]\n",
+        "localization::i18n!(strict = true);\nfn sample() { println!(\"{}\", t!(\"hello\")); t!(KEY); t!(\"missing\"); }\n",
+        &[
+            (
+                "en.json",
+                "{\n  \"external\": \"External\",\n  \"hello\": \"Hello\",\n  \"unused\": \"Unused\"\n}\n",
+            ),
+            (
+                "fr.json",
+                "{\n  \"external\": \"Externe\",\n  \"extra\": \"En plus\",\n  \"unused\": \"Non utilisé\"\n}\n",
+            ),
+        ],
+    );
+    let output = check(directory.path(), &[]);
+    assert_eq!(output.status.code(), Some(1));
+    let diagnostics = diagnostics(&output);
+    for (code, severity) in [
+        ("missing-source-key", "error"),
+        ("missing-key", "error"),
+        ("extra-key", "error"),
+        ("unused-key", "warning"),
+        ("dynamic-key", "warning"),
+    ] {
+        let diagnostic = diagnostics
+            .iter()
+            .find(|diagnostic| diagnostic["code"] == code)
+            .unwrap_or_else(|| panic!("{code}: {diagnostics:?}"));
+        assert_eq!(diagnostic["severity"], severity);
+        assert!(diagnostic["package"].is_string());
+        assert!(diagnostic["path"].is_string());
+        assert!(diagnostic["message"].is_string());
+        if code == "dynamic-key" {
+            assert_eq!(diagnostic["line"], 2);
+            assert!(diagnostic["column"].as_u64().unwrap() > 0);
+        }
+    }
+}
+
+#[test]
+fn checks_plain_placeholders_and_select_variants() {
+    let directory = tempfile::tempdir().unwrap();
+    fixture(
+        directory.path(),
+        "",
+        "i18n!(); fn sample() { t!(\"greeting\", name = user : {:>10}); t!(context = \"menu\", \"label\", select = mode); }",
+        &[
+            (
+                "en.json",
+                r#"{"greeting":"Hello %{name}","menu":{"label":{"short":"Open","other":"Open file"}}}"#,
+            ),
+            (
+                "fr.json",
+                r#"{"greeting":"Bonjour {person}","menu":{"label":{"long":"Ouvrir","other":"Ouvrir le fichier"}}}"#,
+            ),
+        ],
+    );
+    let output = check(directory.path(), &[]);
+    assert_eq!(output.status.code(), Some(1));
+    let codes = codes(&output);
+    assert!(codes.contains(&"placeholders".to_string()));
+    assert!(codes.contains(&"variants".to_string()));
+}
+
+#[test]
+fn validates_each_locales_plural_forms() {
+    let directory = tempfile::tempdir().unwrap();
+    fixture(
+        directory.path(),
+        "",
+        "i18n!(); fn sample() { t!(\"items\", count = number); }",
+        &[
+            (
+                "en.json",
+                r#"{"items":{"one":"One","other":"{count} items"}}"#,
+            ),
+            (
+                "ru.json",
+                r#"{"items":{"one":"One","other":"{count} items"}}"#,
+            ),
+            (
+                "de.po",
+                "msgid \"\"\nmsgstr \"Plural-Forms: nplurals=3; plural=n != 1;\\n\"\n\nmsgid \"items\"\nmsgid_plural \"items\"\nmsgstr[0] \"One\"\nmsgstr[1] \"{count} items\"\n",
+            ),
+        ],
+    );
+    let output = check(directory.path(), &[]);
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(
+        diagnostics(&output)
+            .iter()
+            .filter(|entry| entry["code"] == "plural-forms")
+            .count(),
+        2
+    );
+}
+
+#[test]
+fn checks_workspace_and_normalizes_catalogs_once() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    write(
+        root,
+        "Cargo.toml",
+        "[workspace]\nmembers = [\"example\", \"unrelated\"]\nresolver = \"2\"\n",
+    );
+    fixture(
+        &root.join("example"),
+        "",
+        "i18n!(\"translations\", default_locale = \"en\"); mod messages;",
+        &[],
+    );
+    write(
+        root,
+        "example/src/messages.rs",
+        "pub fn message() { t!(c\"menu.open\"); }",
+    );
+    write(
+        root,
+        "example/translations/en.json",
+        r#"{"menu.open":"Open"}"#,
+    );
+    write(root, "example/translations/fr.yml", "menu.open: Ouvrir");
+    write(
+        root,
+        "example/translations/de.toml",
+        "\"menu.open\" = \"Öffnen\"",
+    );
+    write(
+        root,
+        "unrelated/Cargo.toml",
+        "[package]\nname = \"unrelated\"\nversion = \"0.0.0\"\n",
+    );
+    write(
+        root,
+        "unrelated/src/lib.rs",
+        "fn sample() { t!(\"irrelevant\"); }",
+    );
+    let before = check(root, &[]);
+    assert!(before.status.success(), "{before:?}");
+    assert_eq!(codes(&before), ["noncanonical"; 3]);
+    let first = check(root, &["--fix"]);
+    assert!(first.status.success(), "{first:?}");
+    assert!(codes(&first).is_empty());
+    assert_eq!(
+        fs::read_to_string(root.join("example/translations/en.json")).unwrap(),
+        "{\n  \"menu\": {\n    \"open\": \"Open\"\n  }\n}\n"
+    );
+    let second = check(root, &["--fix"]);
+    assert!(second.status.success(), "{second:?}");
+    assert!(codes(&second).is_empty());
+
+    write(root, "example/translations/it.json", "{");
+    let broken = check(root, &["--fix"]);
+    assert_eq!(broken.status.code(), Some(1));
+    assert!(codes(&broken).contains(&"catalog-format".to_string()));
+    assert_eq!(
+        fs::read_to_string(root.join("example/translations/it.json")).unwrap(),
+        "{"
+    );
+}
+
+#[test]
+fn compares_select_variants_named_like_plural_categories() {
+    let directory = tempfile::tempdir().unwrap();
+    fixture(
+        directory.path(),
+        "",
+        r#"i18n!(); fn sample() { t!("label", select = value); }"#,
+        &[
+            ("en.json", r#"{"label":{"one":"Single","other":"Default"}}"#),
+            (
+                "fr.json",
+                r#"{"label":{"two":"Double","other":"Par défaut"}}"#,
+            ),
+        ],
+    );
+    let output = check(directory.path(), &[]);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(codes(&output).iter().any(|code| code == "variants"));
+}
+
+#[test]
+fn accepts_empty_plain_messages() {
+    let directory = tempfile::tempdir().unwrap();
+    fixture(
+        directory.path(),
+        "strict = true\n",
+        r#"i18n!(); fn sample() { t!("blank"); }"#,
+        &[("en.json", "{\n  \"blank\": \"\"\n}\n")],
+    );
+    let output = check(directory.path(), &[]);
+    assert!(output.status.success(), "{output:?}");
+    assert!(diagnostics(&output).is_empty());
+}
+
+#[test]
+fn uses_first_fallback_catalog_and_warns_about_missing_keys() {
+    let directory = tempfile::tempdir().unwrap();
+    fixture(
+        directory.path(),
+        "default-locale = \"fr-CA\"\nfallback = [\"en\", \"de\"]\n",
+        r#"i18n!(); fn sample() { t!("hello"); }"#,
+        &[
+            ("en.json", "{\n  \"hello\": \"Hello\"\n}\n"),
+            ("de.json", "{}\n"),
+        ],
+    );
+    let output = check(directory.path(), &[]);
+    assert_eq!(output.status.code(), Some(0));
+    let diagnostics = diagnostics(&output);
+    assert_eq!(diagnostics.len(), 2);
+    assert!(diagnostics.iter().any(|entry| {
+        entry["code"] == "missing-catalog"
+            && entry["locale"] == "fr-CA"
+            && entry["severity"] == "warning"
+    }));
+    let diagnostic = diagnostics
+        .iter()
+        .find(|entry| entry["code"] == "missing-key")
+        .unwrap();
+    assert_eq!(diagnostic["severity"], "warning");
+    assert_eq!(diagnostic["locale"], "de");
+    assert_eq!(diagnostic["key"], "hello");
+    assert!(diagnostic["line"].is_null());
+    assert!(diagnostic["column"].is_null());
+}
