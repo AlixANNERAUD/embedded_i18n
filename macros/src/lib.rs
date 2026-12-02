@@ -344,19 +344,7 @@ fn i18n_config(
     manifest_dir: &Path,
     environment: &Environment,
 ) -> syn::Result<Config> {
-    let config = Config::from_i18n_args(args, manifest_dir, environment)?;
-    let mut names = std::iter::once(&config.default_locale)
-        .chain(&config.available_locales)
-        .chain(&config.fallback);
-    if names.any(|name| name.trim().is_empty()) {
-        return Err(syn::Error::new(
-            Span::call_site(),
-            "locale names cannot be empty",
-        ));
-    }
-    locale_id::check_distinct(&config.available_locales)
-        .map_err(|error| syn::Error::new(Span::call_site(), error))?;
-    Ok(config)
+    Config::from_i18n_args(args, manifest_dir, environment)
 }
 
 /// Expands `i18n!`: the crate-local configuration macro, rebuild tracking and,

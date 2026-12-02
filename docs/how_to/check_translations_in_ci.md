@@ -12,6 +12,8 @@ From your project's crate or workspace directory, run the checker before your bu
 cargo i18n check
 ```
 
+Use `--deny warnings` when warnings must fail the CI job. Use `--deny unused-key` to fail only for unused catalog keys.
+
 To make incomplete locale coverage fail the job, set strict mode in your package manifest. If your `i18n!` invocation supplies `strict`, that argument takes precedence.
 
 ```toml

@@ -3,7 +3,7 @@
 The `embedded-i18n-cli` package builds the `cargo-i18n` executable. It requires Rust 1.85 or later.
 
 ```text
-cargo i18n check [--manifest-path PATH] [--format human|json] [--fix]
+cargo i18n check [--manifest-path PATH] [--format human|json] [--fix] [--deny warnings|CODE]
 ```
 
 | Option | Effect |
@@ -11,9 +11,12 @@ cargo i18n check [--manifest-path PATH] [--format human|json] [--fix]
 | `--manifest-path PATH` | Select a Cargo manifest. By default, Cargo finds the manifest from the current directory. |
 | `--format human\|json` | Write one line per diagnostic by default, or write a JSON array to standard output. |
 | `--fix` | Rewrite valid JSON, YAML and TOML catalogs with sorted keys, nested objects where possible, and a final newline. |
+| `--deny warnings\|CODE` | Return exit code 1 when any warning, or a selected diagnostic code, is reported. Repeat the option to select several codes. |
 | `--help` | Print usage. |
 
 The checker uses Cargo target information to find the Rust source files for workspace members that depend on `embedded-i18n`. It reads `i18n!` arguments and the [package configuration](configuration.md). It scans all supported catalog files in each configured directory, including locales outside `available-locales`. It ignores the environment overrides that select locales for individual builds.
+
+The source scan follows bare `t!` calls and paths whose first segment is the package name or a renamed `embedded-i18n` dependency. It skips a bare `t!` in a file that defines a local `macro_rules! t`. It cannot resolve conditional compilation or macro-generated source, so those calls can produce warnings or remain unchecked.
 
 The source locale supplies the reference keys and placeholders. The checker uses the first catalog it finds in the default locale's lookup chain, including configured fallbacks. For this lookup, it enables all catalog formats.
 
@@ -42,7 +45,7 @@ The rewrite reparses each output file before replacing the original. It preserve
 | Code | Meaning |
 | --- | --- |
 | `0` | The check completed with zero errors. Warnings can be present. |
-| `1` | At least one check reported an error. |
+| `1` | At least one check reported an error, or a warning matched `--deny`. |
 | `2` | Invalid command-line arguments or a failure to read workspace information. |
 
 ## JSON output

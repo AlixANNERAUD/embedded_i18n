@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -9,13 +10,14 @@ mod messages;
 mod source;
 mod workspace;
 
-const USAGE: &str = "Usage: cargo i18n check [--manifest-path PATH] [--format human|json] [--fix]";
+const USAGE: &str = "Usage: cargo i18n check [--manifest-path PATH] [--format human|json] [--fix] [--deny warnings|CODE]";
 
 #[derive(Default)]
 struct Options {
     manifest: Option<PathBuf>,
     json: bool,
     fix: bool,
+    deny: BTreeSet<String>,
 }
 
 impl Options {
@@ -34,6 +36,17 @@ impl Options {
                 match argument.to_str() {
                     Some("--help" | "-h") => return Ok(None),
                     Some("--fix") => options.fix = true,
+                    Some("--deny") => {
+                        let code = arguments
+                            .next()
+                            .ok_or("--deny requires warnings or a diagnostic code")?
+                            .to_string_lossy()
+                            .into_owned();
+                        if code != "warnings" && code.is_empty() {
+                            return Err("--deny requires warnings or a diagnostic code".into());
+                        }
+                        options.deny.insert(code);
+                    }
                     Some("--format") => {
                         match arguments.next().as_deref().and_then(|value| value.to_str()) {
                             Some("json") => options.json = true,
@@ -61,6 +74,11 @@ impl Options {
         } else {
             Err("expected the check command".into())
         }
+    }
+
+    fn denies(&self, diagnostic: &Diagnostic) -> bool {
+        diagnostic.severity == Severity::Warning
+            && (self.deny.contains("warnings") || self.deny.contains(diagnostic.code))
     }
 }
 
@@ -205,11 +223,9 @@ fn main() -> ExitCode {
             && left.message == right.message
     });
     print_diagnostics(&diagnostics, options.json);
-    ExitCode::from(u8::from(
-        diagnostics
-            .iter()
-            .any(|entry| entry.severity == Severity::Error),
-    ))
+    ExitCode::from(u8::from(diagnostics.iter().any(|entry| {
+        entry.severity == Severity::Error || options.denies(entry)
+    })))
 }
 
 fn print_diagnostics(diagnostics: &[Diagnostic], json: bool) {

@@ -25,6 +25,7 @@ struct Package {
 #[derive(Deserialize)]
 struct Dependency {
     name: String,
+    rename: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -58,7 +59,19 @@ pub fn check(options: &Options, diagnostics: &mut Vec<Diagnostic>) -> Result<(),
                     .iter()
                     .any(|dependency| dependency.name == "embedded-i18n"))
         {
-            check_package(package, options, diagnostics);
+            let mut macro_roots = vec![package.name.replace('-', "_")];
+            for dependency in &package.dependencies {
+                if dependency.name == "embedded-i18n" {
+                    macro_roots.push(
+                        dependency
+                            .rename
+                            .as_deref()
+                            .unwrap_or(&dependency.name)
+                            .replace('-', "_"),
+                    );
+                }
+            }
+            check_package(package, &macro_roots, options, diagnostics);
         }
     }
     Ok(())
@@ -70,7 +83,12 @@ struct Directory {
     calls: Vec<source::CallSite>,
 }
 
-fn check_package(package: Package, options: &Options, diagnostics: &mut Vec<Diagnostic>) {
+fn check_package(
+    package: Package,
+    macro_roots: &[String],
+    options: &Options,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
     let mut reporter = Reporter {
         package: &package.name,
         diagnostics,
@@ -94,7 +112,7 @@ fn check_package(package: Package, options: &Options, diagnostics: &mut Vec<Diag
 
     let mut catalogs_by_directory = BTreeMap::<PathBuf, Directory>::new();
     for target in package.targets {
-        let scanned = source::scan(&target.src_path, &mut reporter);
+        let scanned = source::scan(&target.src_path, &mut reporter, macro_roots);
         let mut configurations = scanned.configurations;
         if configurations.is_empty() {
             if scanned.calls.is_empty() {

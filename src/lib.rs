@@ -149,6 +149,7 @@
 //!   [design choices](guide::explanation::design_choices) and a
 //!   [comparison with other crates](guide::explanation::comparison).
 #![no_std]
+#![allow(clippy::needless_doctest_main)]
 #![deny(missing_docs)]
 
 extern crate self as embedded_i18n;

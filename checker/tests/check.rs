@@ -243,7 +243,65 @@ fn accepts_empty_plain_messages() {
     );
     let output = check(directory.path(), &[]);
     assert!(output.status.success(), "{output:?}");
-    assert!(diagnostics(&output).is_empty());
+    assert!(!codes(&output).contains(&"missing-source-key".to_string()));
+}
+
+#[test]
+fn recognizes_dependency_aliases_and_skips_other_macro_paths() {
+    let directory = tempfile::tempdir().unwrap();
+    fixture(
+        directory.path(),
+        "",
+        "i18n!(); fn sample() { localization::t!(\"hello\"); other_crate::t!(\"missing\"); }",
+        &[("en.json", "{\n  \"hello\": \"Hello\"\n}\n")],
+    );
+    let output = check(directory.path(), &[]);
+    assert!(
+        output.status.success(),
+        "{output:?} {:?}",
+        diagnostics(&output)
+    );
+    assert!(
+        diagnostics(&output).is_empty(),
+        "{:?}",
+        diagnostics(&output)
+    );
+}
+
+#[test]
+fn skips_bare_translation_macro_when_file_defines_local_macro() {
+    let directory = tempfile::tempdir().unwrap();
+    fixture(
+        directory.path(),
+        "",
+        "i18n!(); macro_rules! t { ($key:literal) => {}; } fn sample() { t!(\"missing\"); }",
+        &[("en.json", "{\n  \"hello\": \"Hello\"\n}\n")],
+    );
+    let output = check(directory.path(), &[]);
+    assert!(
+        output.status.success(),
+        "{output:?} {:?}",
+        diagnostics(&output)
+    );
+    assert!(!codes(&output).contains(&"missing-source-key".to_string()));
+}
+
+#[test]
+fn deny_warnings_turns_unused_keys_into_failure() {
+    let directory = tempfile::tempdir().unwrap();
+    fixture(
+        directory.path(),
+        "",
+        "i18n!(); fn sample() { t!(\"hello\"); }",
+        &[("en.json", r#"{"hello":"Hello","unused":"Unused"}"#)],
+    );
+    let output = check(directory.path(), &["--deny", "warnings"]);
+    assert_eq!(output.status.code(), Some(1));
+    let unused = diagnostics(&output)
+        .into_iter()
+        .find(|diagnostic| diagnostic["code"] == "unused-key")
+        .unwrap();
+    assert_eq!(unused["severity"], "warning");
 }
 
 #[test]

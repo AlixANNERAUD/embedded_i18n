@@ -381,7 +381,18 @@ impl Config {
     }
 
     /// Check the invariants of a merged configuration.
-    fn validate(&self) -> syn::Result<()> {
+    pub fn validate(&self) -> syn::Result<()> {
+        let mut names = std::iter::once(&self.default_locale)
+            .chain(&self.available_locales)
+            .chain(&self.fallback);
+        if names.any(|name| name.trim().is_empty()) {
+            return Err(syn::Error::new(
+                Span::call_site(),
+                "locale names cannot be empty",
+            ));
+        }
+        crate::locale_id::check_distinct(&self.available_locales)
+            .map_err(|error| syn::Error::new(Span::call_site(), error))?;
         let count = self.available_locales.len();
         if count > MAXIMUM_LOCALES {
             return Err(syn::Error::new(

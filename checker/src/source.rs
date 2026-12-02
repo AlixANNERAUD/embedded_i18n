@@ -23,7 +23,7 @@ pub struct Source {
     pub calls: Vec<CallSite>,
 }
 
-pub fn scan(path: &Path, reporter: &mut Reporter<'_>) -> Source {
+pub fn scan(path: &Path, reporter: &mut Reporter<'_>, macro_roots: &[String]) -> Source {
     let mut source = Source::default();
     let mut visited = HashSet::new();
     let directory = path.parent().unwrap_or_else(|| Path::new("."));
@@ -34,6 +34,8 @@ pub fn scan(path: &Path, reporter: &mut Reporter<'_>) -> Source {
         file: path,
         directory: directory.to_owned(),
         path_directory: directory.to_owned(),
+        macro_roots,
+        local_t_macro: false,
     }
     .file();
     source
@@ -46,6 +48,8 @@ struct Scanner<'a, 'b> {
     file: &'a Path,
     directory: PathBuf,
     path_directory: PathBuf,
+    macro_roots: &'a [String],
+    local_t_macro: bool,
 }
 
 impl Scanner<'_, '_> {
@@ -59,7 +63,10 @@ impl Scanner<'_, '_> {
         }
         match std::fs::read_to_string(self.file) {
             Ok(text) => match syn::parse_file(&text) {
-                Ok(file) => self.visit_file(&file),
+                Ok(file) => {
+                    self.local_t_macro = file.items.iter().any(is_local_t_macro);
+                    self.visit_file(&file);
+                }
                 Err(error) => {
                     self.reporter.report(
                         "source-format",
@@ -115,27 +122,50 @@ impl Scanner<'_, '_> {
 
     // The Rust syntax tree treats the contents of other macros as opaque tokens.
     fn nested_macros(&mut self, tokens: TokenStream) {
-        let mut trees = tokens.into_iter().peekable();
-        while let Some(tree) = trees.next() {
-            match tree {
-                TokenTree::Ident(name) if name == "t" => {
-                    let mut probe = trees.clone();
-                    if !matches!(probe.next(), Some(TokenTree::Punct(bang)) if bang.as_char() == '!')
-                    {
-                        continue;
-                    }
-                    if let Some(TokenTree::Group(group)) = probe.next().filter(|tree| {
-                        matches!(tree, TokenTree::Group(group) if group.delimiter() != Delimiter::None)
-                    }) {
-                        trees = probe;
+        let trees: Vec<_> = tokens.into_iter().collect();
+        let mut index = 0;
+        while index < trees.len() {
+            if let TokenTree::Ident(name) = &trees[index] {
+                let bang = matches!(
+                    trees.get(index + 1),
+                    Some(TokenTree::Punct(bang)) if bang.as_char() == '!'
+                );
+                let group = trees.get(index + 2).filter(|tree| {
+                    matches!(tree, TokenTree::Group(group) if group.delimiter() != Delimiter::None)
+                });
+                if name == "t" && self.allowed_path(&trees, index) && bang {
+                    if let Some(TokenTree::Group(group)) = group {
                         self.translation(group.stream(), Location::span(self.file, name.span()));
                         self.nested_macros(group.stream());
+                        index += 3;
+                        continue;
                     }
                 }
-                TokenTree::Group(group) => self.nested_macros(group.stream()),
-                _ => {}
             }
+            if let TokenTree::Group(group) = &trees[index] {
+                self.nested_macros(group.stream());
+            }
+            index += 1;
         }
+    }
+
+    fn allowed_path(&self, trees: &[TokenTree], index: usize) -> bool {
+        let Some(previous) = index.checked_sub(1).and_then(|index| trees.get(index)) else {
+            return !self.local_t_macro;
+        };
+        if !matches!(previous, TokenTree::Punct(punct) if punct.as_char() == ':') {
+            return false;
+        }
+        let mut first = index;
+        while first >= 2
+            && matches!(trees.get(first - 1), Some(TokenTree::Punct(punct)) if punct.as_char() == ':')
+            && matches!(trees.get(first - 2), Some(TokenTree::Punct(punct)) if punct.as_char() == ':')
+        {
+            first -= 2;
+        }
+        first.checked_sub(1).and_then(|index| trees.get(index)).is_some_and(
+            |tree| matches!(tree, TokenTree::Ident(root) if self.macro_roots.iter().any(|name| name == &root.to_string())),
+        )
     }
 }
 
@@ -149,7 +179,7 @@ impl<'syntax> Visit<'syntax> for Scanner<'_, '_> {
             self.source
                 .configurations
                 .push((node.tokens.clone(), location));
-        } else if name.ident == "t" {
+        } else if name.ident == "t" && self.allowed_macro_path(&node.path.segments) {
             self.translation(node.tokens.clone(), location);
         }
         self.nested_macros(node.tokens.clone());
@@ -195,9 +225,31 @@ impl<'syntax> Visit<'syntax> for Scanner<'_, '_> {
                 file: &path,
                 directory,
                 path_directory: parent.to_owned(),
+                macro_roots: self.macro_roots,
+                local_t_macro: false,
             }
             .file();
         }
+    }
+}
+
+fn is_local_t_macro(item: &syn::Item) -> bool {
+    matches!(item, syn::Item::Macro(item) if item.mac.path.is_ident("macro_rules") && item.ident.as_ref().is_some_and(|name| name == "t"))
+}
+
+impl Scanner<'_, '_> {
+    fn allowed_macro_path(
+        &self,
+        path: &syn::punctuated::Punctuated<syn::PathSegment, syn::Token![::]>,
+    ) -> bool {
+        if path.len() == 1 {
+            return !self.local_t_macro;
+        }
+        path.first().is_some_and(|root| {
+            self.macro_roots
+                .iter()
+                .any(|name| name == &root.ident.to_string())
+        })
     }
 }
 
