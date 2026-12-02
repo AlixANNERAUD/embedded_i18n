@@ -13,7 +13,7 @@ name = "cargo-i18n"
 path = "src/main.rs"
 
 [dependencies]
-embedded-i18n-catalog = { version = "=0.2.0", path = "../catalog", features = ["backend-po", "backend-mo", "backend-fluent", "backend-yaml", "backend-toml"] }
+embedded-i18n-catalog = { version = "=0.2.1", path = "../catalog", features = ["backend-po", "backend-mo", "backend-fluent", "backend-yaml", "backend-toml"] }
 proc-macro2 = { version = "1", features = ["span-locations"] }
 serde = { version = "1", features = ["derive"] }
 syn = { version = "3", features = ["full", "visit"] }
