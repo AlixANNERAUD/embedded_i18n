@@ -448,3 +448,46 @@ fn uses_first_fallback_catalog_and_warns_about_missing_keys() {
     assert!(diagnostic["line"].is_null());
     assert!(diagnostic["column"].is_null());
 }
+
+#[test]
+fn rejects_literal_keys_that_are_not_strings() {
+    let directory = tempfile::tempdir().unwrap();
+    fixture(
+        directory.path(),
+        "",
+        "i18n!(); fn sample() { t!(5); }",
+        &[("en.json", "{}\n")],
+    );
+    let output = check(directory.path(), &[]);
+    assert_eq!(output.status.code(), Some(1));
+    let codes = codes(&output);
+    assert!(codes.contains(&"invalid-call".to_string()), "{codes:?}");
+    assert!(!codes.contains(&"dynamic-key".to_string()), "{codes:?}");
+}
+
+#[test]
+fn scans_bare_calls_after_other_tokens_in_nested_macros() {
+    let directory = tempfile::tempdir().unwrap();
+    fixture(
+        directory.path(),
+        "",
+        "i18n!(); fn sample() { wrap!(0, t!(\"missing\")); wrap!(t!(\"hello\") + t!(\"world\")); }",
+        &[("en.json", "{\n  \"hello\": \"Hello\"\n}\n")],
+    );
+    let output = check(directory.path(), &[]);
+    assert_eq!(output.status.code(), Some(1));
+    let messages: Vec<String> = diagnostics(&output)
+        .iter()
+        .filter(|diagnostic| diagnostic["code"] == "missing-source-key")
+        .map(|diagnostic| diagnostic["message"].as_str().unwrap().to_string())
+        .collect();
+    assert!(
+        messages.iter().any(|message| message.contains("missing")),
+        "{messages:?}"
+    );
+    assert!(
+        messages.iter().any(|message| message.contains("world")),
+        "{messages:?}"
+    );
+    assert!(!codes(&output).contains(&"unused-key".to_string()));
+}

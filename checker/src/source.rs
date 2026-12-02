@@ -88,6 +88,10 @@ impl Scanner<'_, '_> {
     }
 
     fn translation(&mut self, tokens: TokenStream, location: Location) {
+        let literal_first = matches!(
+            tokens.clone().into_iter().next(),
+            Some(TokenTree::Literal(_))
+        );
         match syn::parse2::<Call>(tokens) {
             Ok(call) => match call.key.value() {
                 Ok(key) => self.source.calls.push(CallSite {
@@ -105,7 +109,9 @@ impl Scanner<'_, '_> {
                 }
             },
             Err(error) => {
-                let (code, severity) = if error.to_string() == EXPECTED_KEY {
+                // A literal that is not a string can never become a key; only an
+                // expression key is dynamic.
+                let (code, severity) = if error.to_string() == EXPECTED_KEY && !literal_first {
                     ("dynamic-key", Severity::Warning)
                 } else {
                     ("invalid-call", Severity::Error)
@@ -154,7 +160,7 @@ impl Scanner<'_, '_> {
             return !self.local_t_macro;
         };
         if !matches!(previous, TokenTree::Punct(punct) if punct.as_char() == ':') {
-            return false;
+            return !self.local_t_macro;
         }
         let mut first = index;
         while first >= 2
