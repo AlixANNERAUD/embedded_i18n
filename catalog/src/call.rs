@@ -50,7 +50,7 @@ pub enum LocaleArgument {
     /// A string literal, resolved at compile time.
     Literal(LitStr),
     /// Any other expression, resolved at run time.
-    Expr(Expr),
+    Expr(Box<Expr>),
 }
 
 /// A named argument of a call.
@@ -111,8 +111,17 @@ fn given_twice(name: &str, span: Span) -> syn::Error {
     syn::Error::new(span, format!("`{}` is given twice", name))
 }
 
+/// Error text for a key expression that is not a literal.
+pub const EXPECTED_KEY: &str = "expected a message key (string or C string literal)";
+/// Error text for a call that does not contain a key.
+pub const MISSING_KEY: &str = "a message key is required";
+
 fn no_key(span: Span) -> syn::Error {
-    syn::Error::new(span, "expected a message key (string or C string literal)")
+    syn::Error::new(span, MISSING_KEY)
+}
+
+fn non_literal_key(span: Span) -> syn::Error {
+    syn::Error::new(span, EXPECTED_KEY)
 }
 
 fn positional(span: Span) -> syn::Error {
@@ -187,7 +196,7 @@ fn parse_reserved(
                     lit: Lit::Str(literal),
                     ..
                 }) => LocaleArgument::Literal(literal),
-                other => LocaleArgument::Expr(other),
+                other => LocaleArgument::Expr(Box::new(other)),
             };
             set(&mut call.locale, name, span, locale)
         }
@@ -254,7 +263,7 @@ fn parse_item(call: &mut PartialCall, input: ParseStream) -> syn::Result<()> {
                 Ok(())
             }
             other if call.key.is_none() && !matches!(other, Lit::Str(_) | Lit::CStr(_)) => {
-                Err(no_key(other.span()))
+                Err(non_literal_key(other.span()))
             }
             other => Err(positional(other.span())),
         };
@@ -271,7 +280,7 @@ fn parse_item(call: &mut PartialCall, input: ParseStream) -> syn::Result<()> {
     }
 
     if call.key.is_none() {
-        Err(no_key(input.span()))
+        Err(non_literal_key(input.span()))
     } else {
         Err(positional(input.span()))
     }
@@ -414,7 +423,7 @@ mod tests {
         assert!(matches!(call.locale, Some(LocaleArgument::Literal(l)) if l.value() == "fr"));
         let call = parse(quote!("k", locale = user.locale));
         match call.locale {
-            Some(LocaleArgument::Expr(expr)) => assert_eq!(text(&expr), "user . locale"),
+            Some(LocaleArgument::Expr(expr)) => assert_eq!(text(expr.as_ref()), "user . locale"),
             _ => panic!("expected an expression"),
         }
     }
@@ -456,10 +465,10 @@ mod tests {
 
     #[test]
     fn rejects_invalid_calls() {
-        let no_key = "expected a message key (string or C string literal)";
+        let no_key = MISSING_KEY;
         assert_eq!(error(quote!()), no_key);
         assert_eq!(error(quote!(context = "menu")), no_key);
-        assert_eq!(error(quote!(5)), no_key);
+        assert_eq!(error(quote!(5)), EXPECTED_KEY);
 
         assert_eq!(
             error(quote!("k", count = 1, count = 2)),

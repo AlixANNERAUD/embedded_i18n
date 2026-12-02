@@ -29,7 +29,7 @@ jobs:
         run: cargo fmt --all -- --check
 
       - name: Clippy
-        run: cargo clippy --all-targets --all-features -- -D warnings
+        run: cargo clippy --workspace --all-targets --all-features -- -D warnings
 
       - name: Documentation
         run: cargo doc --all-features --no-deps
@@ -72,10 +72,14 @@ jobs:
           metadata=$(cargo metadata --format-version 1 --no-deps)
           root=$(echo "$metadata" | jq -r '.packages[] | select(.name == "embedded-i18n") | .version')
           macros=$(echo "$metadata" | jq -r '.packages[] | select(.name == "embedded-i18n-macros") | .version')
+          catalog=$(echo "$metadata" | jq -r '.packages[] | select(.name == "embedded-i18n-catalog") | .version')
           pin=$(echo "$metadata" | jq -r '.packages[] | select(.name == "embedded-i18n") | .dependencies[] | select(.name == "embedded-i18n-macros") | .req')
-          echo "embedded-i18n=$root embedded-i18n-macros=$macros pin=$pin"
+          catalog_pin=$(echo "$metadata" | jq -r '.packages[] | select(.name == "embedded-i18n-macros") | .dependencies[] | select(.name == "embedded-i18n-catalog") | .req')
+          echo "embedded-i18n=$root embedded-i18n-macros=$macros embedded-i18n-catalog=$catalog pin=$pin catalog_pin=$catalog_pin"
           test "$root" = "$macros"
           test "$pin" = "=$root"
+          test "$catalog" = "0.2.0"
+          test "$catalog_pin" = "=$catalog"
 
       - name: Package
         run: cargo package --workspace

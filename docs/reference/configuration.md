@@ -35,6 +35,7 @@ A doctest with several available locales is marked `standalone_crate` and has an
 | `available_locales` | `available-locales` | array of strings | `[default_locale]` | Locales to embed: more than one enables [runtime selection][how-to-switch-language] |
 | `strict` | `strict` | boolean | `false` | Forbids falling back for messages missing from the primary locale, see [How to Ship Complete Translations][how-to-ship-complete] |
 | `bidi_isolation` | `bidi-isolation` | boolean | `false` | Isolates the placeholders of right-to-left translations, see [How to Support Right-to-Left Languages][how-to-right-to-left] |
+| - | `unused-allow-list` | array of strings | `[]` | Keys that the catalog checker may report as used by code outside the scanned crate |
 
 The metadata keys are those of rust-i18n where they exist.
 In [`i18n!`], strings and booleans are literals, and arrays are written `["en", "fr"]` (a trailing comma is allowed).

@@ -7,14 +7,17 @@ Releases are automated with [release-plz](https://release-plz.dev) using a Relea
 - `embedded-i18n`: the public crate. It is tagged `vX.Y.Z` and gets a GitHub release.
 - `embedded-i18n-macros`: the internal proc-macro implementation crate. It is published to crates.io only because `embedded-i18n` depends on it. It is not tagged, has no GitHub release and is not meant for direct use.
 
-Both crates share a single version defined in `[workspace.package]` in the root `Cargo.toml`. `embedded-i18n` depends on `embedded-i18n-macros` with an exact `=X.Y.Z` requirement, and the two crates are always bumped together (`version_group` in `release-plz.toml`). CI fails if the versions or the pin diverge.
+- `embedded-i18n-catalog`: the internal parser crate. The macros and the checker depend on it.
+- `embedded-i18n-cli`: the host package that provides `cargo-i18n`.
+
+All four crates share the version in `[workspace.package]` in the root `Cargo.toml`. Internal dependencies use exact version requirements. The release configuration updates the crates as one version group.
 
 ## Flow
 
 1. Changes are merged to `main`. CI runs, nothing is published.
 2. The `Release` workflow opens or updates a Release PR that bumps the version, updates `CHANGELOG.md` and `Cargo.lock`.
-3. Review the Release PR. Edit the version or the changelog in the PR if needed. When editing the version, update `[workspace.package].version` and the `=X.Y.Z` pin of `embedded-i18n-macros` together.
-4. Merge the Release PR when a release is wanted. The `Release` workflow then validates the workspace (version consistency, tests, `cargo package`), publishes `embedded-i18n-macros` then `embedded-i18n` to crates.io, creates the `vX.Y.Z` tag and the GitHub release with the changelog of that version.
+3. Review the Release PR. Edit the version or the changelog in the PR if needed. When editing the version, update `[workspace.package].version` and all internal `=X.Y.Z` requirements together.
+4. Merge the Release PR when a release is wanted. The `Release` workflow then validates the workspace (version consistency, tests, `cargo package`), publishes the crates to crates.io in dependency order, creates the `vX.Y.Z` tag and the GitHub release with the changelog of that version.
 
 Ordinary merges never publish: `release_always = false` restricts publishing to merged Release PRs. If validation fails, nothing is published.
 
