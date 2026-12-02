@@ -34,6 +34,15 @@ fn check(directory: &Path, options: &[&str]) -> Output {
         .unwrap()
 }
 
+fn check_with_arguments(directory: &Path, options: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_cargo-i18n"))
+        .current_dir(directory)
+        .env("EMBEDDED_I18N_LOCALE", "de")
+        .args(options)
+        .output()
+        .unwrap()
+}
+
 fn diagnostics(output: &Output) -> Vec<serde_json::Value> {
     serde_json::from_slice::<Vec<serde_json::Value>>(&output.stdout)
         .unwrap_or_else(|error| panic!("{error}: {output:?}"))
@@ -325,6 +334,64 @@ fn reports_missing_keys_and_scans_nested_translation_calls() {
             .iter()
             .any(|entry| entry["code"] == "missing-source-key")
     );
+}
+
+#[test]
+fn supports_human_output_manifest_paths_and_code_denials() {
+    let directory = tempfile::tempdir().unwrap();
+    fixture(
+        directory.path(),
+        "",
+        "i18n!(); fn sample() { t!(\"hello\"); }",
+        &[(
+            "en.json",
+            "{\n  \"hello\": \"Hello\",\n  \"unused\": \"Unused\"\n}\n",
+        )],
+    );
+    let manifest = directory.path().join("Cargo.toml");
+    let manifest = manifest.to_str().unwrap();
+    let output = check_with_arguments(
+        directory.path(),
+        &[
+            "i18n",
+            "check",
+            "--format",
+            "human",
+            "--manifest-path",
+            manifest,
+            "--deny",
+            "unused-key",
+        ],
+    );
+    assert_eq!(output.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&output.stdout).contains("warning[unused-key]"));
+}
+
+#[test]
+fn reports_source_parse_errors() {
+    let directory = tempfile::tempdir().unwrap();
+    fixture(
+        directory.path(),
+        "",
+        "i18n!(); fn sample() { t!(\"hello\"); }",
+        &[("en.json", "{\n  \"hello\": \"Hello\"\n}\n")],
+    );
+    write(directory.path(), "src/lib.rs", "fn sample( {");
+    let output = check(directory.path(), &[]);
+    assert!(codes(&output).contains(&"source-format".to_string()));
+}
+
+#[test]
+fn reports_cargo_metadata_failures() {
+    let directory = tempfile::tempdir().unwrap();
+    let manifest = directory.path().join("missing-Cargo.toml");
+    let manifest = manifest.to_string_lossy().into_owned();
+    let output = check_with_arguments(
+        directory.path(),
+        &["i18n", "check", "--manifest-path", &manifest],
+    );
+    assert_eq!(output.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&output.stdout).contains("error[workspace]"));
 }
 
 #[test]
