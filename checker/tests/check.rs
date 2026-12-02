@@ -305,6 +305,29 @@ fn deny_warnings_turns_unused_keys_into_failure() {
 }
 
 #[test]
+fn reports_missing_keys_and_scans_nested_translation_calls() {
+    let directory = tempfile::tempdir().unwrap();
+    fixture(
+        directory.path(),
+        "",
+        "i18n!(); macro_rules! wrapper { ($value:expr) => { $value }; } fn sample() { wrapper!(t!(\"hello\")); wrapper!(localization::t!(\"hello\")); wrapper!(other_crate::t!(\"ignored\")); t!(context = \"menu\"); }",
+        &[("en.json", "{\n  \"hello\": \"Hello\"\n}\n")],
+    );
+    let output = check(directory.path(), &[]);
+    let diagnostics = diagnostics(&output);
+    assert!(
+        diagnostics
+            .iter()
+            .any(|entry| entry["code"] == "invalid-call")
+    );
+    assert!(
+        !diagnostics
+            .iter()
+            .any(|entry| entry["code"] == "missing-source-key")
+    );
+}
+
+#[test]
 fn uses_first_fallback_catalog_and_warns_about_missing_keys() {
     let directory = tempfile::tempdir().unwrap();
     fixture(
