@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## [0.2.1](https://github.com/AlixANNERAUD/embedded_i18n/compare/v0.2.0...v0.2.1) - 2026-12-02
+
+### Added
+
+- add a translation catalog checker ([#75](https://github.com/AlixANNERAUD/embedded_i18n/pull/75))
+
+### Miscellaneous
+
+- track the dependencies in nanobom and show their badge ([#68](https://github.com/AlixANNERAUD/embedded_i18n/pull/68))
+- *(deps)* bump the cargo group across 1 directory with 3 updates ([#71](https://github.com/AlixANNERAUD/embedded_i18n/pull/71))
+
 ### Added
 
 - Add `cargo i18n check` to check translations across locales in a crate or workspace.

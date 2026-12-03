@@ -9,7 +9,7 @@ authors.workspace = true
 description = "Internal implementation detail of embedded-i18n. Not meant for direct use; depend on embedded-i18n instead."
 
 [dependencies]
-embedded-i18n-catalog = { version = "=0.2.0", path = "../catalog", default-features = false }
+embedded-i18n-catalog = { version = "=0.2.1", path = "../catalog", default-features = false }
 syn = "3.0"
 quote = "1.0"
 proc-macro2 = "1.0"
