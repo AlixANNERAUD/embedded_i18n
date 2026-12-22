@@ -142,6 +142,7 @@ Licensed under the <a href="LICENSE">MIT License</a>.
 ---
 
 Developed by [Alix ANNERAUD](https://alix.anneraud.fr).
+The [project page](https://alix.anneraud.fr/projects/embedded-i18n) explains the design choices.
 
 [tutorial-getting-started]: docs/tutorials/getting_started.md
 [how-to-switch-language]: docs/how_to/switch_language_at_runtime.md
