@@ -78,7 +78,7 @@ jobs:
           echo "embedded-i18n=$root embedded-i18n-macros=$macros embedded-i18n-catalog=$catalog pin=$pin catalog_pin=$catalog_pin"
           test "$root" = "$macros"
           test "$pin" = "=$root"
-          test "$catalog" = "0.2.0"
+          test "$catalog" = "$root"
           test "$catalog_pin" = "=$catalog"
 
       - name: Package
