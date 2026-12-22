@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## [0.2.2](https://github.com/AlixANNERAUD/embedded_i18n/compare/v0.2.1...v0.2.2) - 2026-12-22
+
+### Documentation
+
+- link the project page ([#79](https://github.com/AlixANNERAUD/embedded_i18n/pull/79))
+
+### Miscellaneous
+
+- compare the catalog version with the workspace version ([#81](https://github.com/AlixANNERAUD/embedded_i18n/pull/81))
+
 ## [0.2.1](https://github.com/AlixANNERAUD/embedded_i18n/compare/v0.2.0...v0.2.1) - 2026-12-02
 
 ### Added
