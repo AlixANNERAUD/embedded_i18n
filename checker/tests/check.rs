@@ -491,3 +491,63 @@ fn scans_bare_calls_after_other_tokens_in_nested_macros() {
     );
     assert!(!codes(&output).contains(&"unused-key".to_string()));
 }
+
+#[test]
+fn follows_the_path_that_declares_a_reexport() {
+    let directory = tempfile::tempdir().unwrap();
+    fixture(
+        directory.path(),
+        "",
+        "mod messages; library::text::i18n!(); fn sample() { library::text::t!(\"items\", count = 1); other::text::t!(\"ignored\"); }",
+        &[
+            (
+                "en.json",
+                "{\n  \"items\": {\n    \"one\": \"{count}\",\n    \"other\": \"{count}\"\n  },\n  \"nested\": \"Nested\"\n}\n",
+            ),
+            (
+                "pl.json",
+                "{\n  \"items\": {\n    \"few\": \"{count}\",\n    \"many\": \"{count}\",\n    \"one\": \"{count}\",\n    \"other\": \"{count}\"\n  },\n  \"nested\": \"Nested\"\n}\n",
+            ),
+        ],
+    );
+    write(
+        directory.path(),
+        "src/messages.rs",
+        "fn message() { wrap!(value: library::text::t!(\"nested\")); }",
+    );
+    let output = check(directory.path(), &[]);
+    assert!(diagnostics(&output).is_empty(), "{output:?}");
+}
+
+#[test]
+fn takes_no_path_of_another_library_beside_a_direct_one() {
+    for declaration in ["i18n!();", "localization::i18n!();"] {
+        let directory = tempfile::tempdir().unwrap();
+        fixture(
+            directory.path(),
+            "",
+            &format!(
+                "{declaration} rust_i18n::i18n!(); fn sample() {{ localization::t!(\"hello\"); rust_i18n::t!(\"legacy.key\"); }}"
+            ),
+            &[("en.json", "{\n  \"hello\": \"Hello\"\n}\n")],
+        );
+        let output = check(directory.path(), &[]);
+        assert!(diagnostics(&output).is_empty(), "{output:?}");
+    }
+}
+
+#[test]
+fn scans_calls_after_a_field_colon_in_nested_macros() {
+    let directory = tempfile::tempdir().unwrap();
+    fixture(
+        directory.path(),
+        "",
+        "i18n!(); fn sample() { wrap!(Label { text: t!(\"bare\"), localization: localization::t!(\"path\") }); }",
+        &[(
+            "en.json",
+            "{\n  \"bare\": \"Bare\",\n  \"path\": \"Path\"\n}\n",
+        )],
+    );
+    let output = check(directory.path(), &[]);
+    assert!(diagnostics(&output).is_empty(), "{output:?}");
+}
