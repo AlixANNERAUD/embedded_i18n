@@ -3,7 +3,7 @@
 The `embedded-i18n-cli` package builds the `cargo-i18n` executable. It requires Rust 1.85 or later.
 
 ```text
-cargo i18n check [--manifest-path PATH] [--format human|json] [--fix] [--deny warnings|CODE]
+cargo i18n check [--manifest-path PATH] [--format human|json] [--fix] [--enable CODE] [--deny warnings|CODE]
 ```
 
 | Option | Effect |
@@ -11,6 +11,7 @@ cargo i18n check [--manifest-path PATH] [--format human|json] [--fix] [--deny wa
 | `--manifest-path PATH` | Select a Cargo manifest. By default, Cargo finds the manifest from the current directory. |
 | `--format human\|json` | Write one line per diagnostic by default, or write a JSON array to standard output. |
 | `--fix` | Rewrite valid JSON, YAML and TOML catalogs with sorted keys, nested objects where possible, and a final newline. |
+| `--enable CODE` | Run an [optional check](#optional-checks). Repeat the option to select several checks. |
 | `--deny warnings\|CODE` | Return exit code 1 when any warning, or a selected diagnostic code, is reported. Repeat the option to select several codes. |
 | `--help` | Print usage. |
 
@@ -45,6 +46,14 @@ Plural checks use the same required categories, optional categories and explicit
 Set `unused-allow-list` to an array of exact keys in `[package.metadata.i18n]`. The list suppresses unused warnings only. Use `context.key` for context entries and the message key for recognized plural or select groups.
 
 The rewrite reparses each output file before replacing the original. It preserves message keys and values. It discards comments and formatting. PO, MO and Fluent files keep their original layout.
+
+## Optional checks
+
+The checker runs these checks only with `--enable`. Each one reports a warning. Add `--deny warnings` to make it fail.
+
+| Code | Condition |
+| --- | --- |
+| `key-style` | A key is not dotted lowercase snake_case, such as `menu.open_file`: two segments or more, each `[a-z][a-z0-9_]*`. Or a key is both a message and a group, such as `menu.open` with `menu.open.title`. |
 
 ## Exit codes
 
