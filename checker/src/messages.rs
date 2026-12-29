@@ -263,6 +263,46 @@ impl Shapes {
         }
     }
 
+    /// Checks each form of a plural message against the `other` form of the
+    /// source locale. A form can leave out or add `count`, because the wording
+    /// can state the number. A `zero` form can leave out each name.
+    pub fn check_forms(
+        &self,
+        reference: &Messages<'_>,
+        catalog: &Catalog,
+        current: &Messages<'_>,
+        reporter: &mut Reporter<'_>,
+    ) {
+        for (key, message) in current {
+            if self.kinds.get(key) != Some(&Kind::Plural) {
+                continue;
+            }
+            let Some(other) = reference
+                .get(key)
+                .and_then(|source| source.variants.get("other"))
+            else {
+                continue;
+            };
+            for (variant, text) in &message.variants {
+                let mut expected = without_count(names([*other]));
+                let actual = without_count(names([*text]));
+                // "No files" often says less than the other forms.
+                if *variant == "zero" {
+                    if let Some((expected, actual)) = expected.as_mut().zip(actual.as_ref()) {
+                        expected.retain(|name| actual.contains(name));
+                    }
+                }
+                compare_names(
+                    catalog,
+                    &format!("{key}.{variant}"),
+                    expected,
+                    actual,
+                    reporter,
+                );
+            }
+        }
+    }
+
     pub fn compare(
         &self,
         source: &Catalog,
@@ -454,17 +494,27 @@ fn compare_message(
                 ),
             );
         }
-        compare_names(catalog, key, names(expected), names(actual), reporter);
-    }
-    for (variant, expected) in &reference.variants {
-        if let Some(actual) = current.variants.get(variant) {
+        // `check_forms` compares named forms one by one.
+        if reference.indexed.is_some() || current.indexed.is_some() {
             compare_names(
                 catalog,
-                &format!("{key}.{variant}"),
-                names([*expected]),
-                names([*actual]),
+                key,
+                without_count(names(expected)),
+                without_count(names(actual)),
                 reporter,
             );
+        }
+    } else {
+        for (variant, expected) in &reference.variants {
+            if let Some(actual) = current.variants.get(variant) {
+                compare_names(
+                    catalog,
+                    &format!("{key}.{variant}"),
+                    names([*expected]),
+                    names([*actual]),
+                    reporter,
+                );
+            }
         }
     }
 }
@@ -475,6 +525,13 @@ fn names<'a>(texts: impl IntoIterator<Item = &'a str>) -> Option<Names> {
         names.extend(placeholder::template(text).ok()?.placeholders);
     }
     Some(names)
+}
+
+fn without_count(names: Option<Names>) -> Option<Names> {
+    names.map(|mut names| {
+        names.remove("count");
+        names
+    })
 }
 
 fn compare_names(

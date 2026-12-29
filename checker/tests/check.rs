@@ -157,6 +157,47 @@ fn validates_each_locales_plural_forms() {
 }
 
 #[test]
+fn compares_each_plural_form_with_the_source_other_form() {
+    let directory = tempfile::tempdir().unwrap();
+    fixture(
+        directory.path(),
+        "",
+        r#"i18n!(); fn sample() { t!("files", count = number, place = here); }"#,
+        &[
+            (
+                "en.json",
+                r#"{"files":{"zero":"No files","one":"One file","other":"{count} files in {place}"}}"#,
+            ),
+            (
+                "ja.json",
+                r#"{"files":{"zero":"{count} {folder}","other":"{place}"}}"#,
+            ),
+            (
+                "ru.json",
+                r#"{"files":{"one":"{count} {place}","few":"{count}","many":"{count} {place}","other":"{count} {place}"}}"#,
+            ),
+        ],
+    );
+    let output = check(directory.path(), &[]);
+    assert_eq!(output.status.code(), Some(1));
+    let keys: Vec<_> = diagnostics(&output)
+        .into_iter()
+        .filter(|entry| entry["code"] == "placeholders")
+        .map(|entry| (entry["locale"].clone(), entry["key"].clone()))
+        .collect();
+    assert_eq!(
+        keys,
+        [
+            ("en".into(), "files.one".into()),
+            ("ja".into(), "files.zero".into()),
+            ("ru".into(), "files.few".into()),
+            // `{folder}` is no argument of the call either.
+            ("ja".into(), "files".into())
+        ]
+    );
+}
+
+#[test]
 fn checks_workspace_and_normalizes_catalogs_once() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path();

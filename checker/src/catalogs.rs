@@ -129,6 +129,7 @@ pub fn check(
             if catalog.path != source.path {
                 shapes.compare(source, reference, catalog, current, severity, reporter);
             }
+            shapes.check_forms(reference, catalog, current, reporter);
             shapes.check_arguments(calls, catalog, current, reporter);
         }
 
