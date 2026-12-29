@@ -16,7 +16,13 @@ cargo i18n check [--manifest-path PATH] [--format human|json] [--fix] [--deny wa
 
 The checker uses Cargo target information to find the Rust source files for workspace members that depend on `embedded-i18n`. It reads `i18n!` arguments and the [package configuration](configuration.md). It scans all supported catalog files in each configured directory, including locales outside `available-locales`. It ignores the environment overrides that select locales for individual builds.
 
-The source scan follows bare `t!` calls and paths whose first segment is the package name or a renamed `embedded-i18n` dependency. It skips a bare `t!` in a file that defines a local `macro_rules! t`. It cannot resolve conditional compilation or macro-generated source, so those calls can produce warnings or remain unchecked.
+The source scan follows these `t!` calls:
+
+- a bare `t!`, except in a file that defines a local `macro_rules! t`;
+- a path whose first segment is the package name or a renamed `embedded-i18n` dependency;
+- a path that the same target writes before `i18n!`, if the target calls `i18n!` neither bare nor by a name of the library. A crate that uses a re-export, such as `library::text::i18n!` and `library::text::t!`, thus needs no configuration.
+
+It skips other paths, which can belong to another library. It cannot resolve conditional compilation or macro-generated source, so those calls can produce warnings or remain unchecked.
 
 The source locale supplies the reference keys and placeholders. The checker uses the first catalog it finds in the default locale's lookup chain, including configured fallbacks. For this lookup, it enables all catalog formats.
 
