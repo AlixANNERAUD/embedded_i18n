@@ -4,14 +4,39 @@ use std::collections::BTreeSet;
 
 use embedded_i18n_catalog::CONTEXT_SEPARATOR;
 
-use crate::{Options, Reporter, Severity, catalogs::Catalog};
+use crate::{Options, Reporter, Severity, catalogs::Catalog, french};
 
 /// The diagnostic codes that `--enable` accepts.
-pub const OPTIONAL: &[&str] = &["key-style"];
+pub const OPTIONAL: &[&str] = &["french-typography", "key-style"];
 
 pub fn check(catalog: &Catalog, options: &Options, reporter: &mut Reporter<'_>) {
     if options.enable.contains("key-style") {
         key_style(catalog, reporter);
+    }
+    // Other French locales, such as `fr-CA`, have other rules for spaces.
+    if options.enable.contains("french-typography")
+        && matches!(catalog.locale.as_str(), "fr" | "fr-FR")
+    {
+        french_typography(catalog, reporter);
+    }
+}
+
+fn french_typography(catalog: &Catalog, reporter: &mut Reporter<'_>) {
+    let messages = catalog.translations.messages.iter();
+    let plurals = catalog.translations.plurals.iter();
+    let texts =
+        messages.chain(plurals.flat_map(|(key, forms)| forms.iter().map(move |form| (key, form))));
+    for (key, text) in texts {
+        let key = key.replace(CONTEXT_SEPARATOR, ".");
+        for issue in french::issues(text) {
+            catalog.report(
+                reporter,
+                "french-typography",
+                Severity::Warning,
+                Some(&key),
+                format!("{key:?}: {issue}"),
+            );
+        }
     }
 }
 
