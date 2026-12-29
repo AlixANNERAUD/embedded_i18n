@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use embedded_i18n_catalog::{Translations, config::Config, locale};
 
-use crate::{Location, Reporter, Severity, canonical, messages, source::CallSite};
+use crate::{Location, Options, Reporter, Severity, canonical, messages, source::CallSite, style};
 
 pub struct Catalog {
     pub locale: String,
@@ -32,7 +32,7 @@ pub fn check(
     configurations: &[Config],
     calls: &[CallSite],
     unused_allow_list: &[String],
-    fix: bool,
+    options: &Options,
     reporter: &mut Reporter<'_>,
 ) {
     let files = match paths(directory) {
@@ -74,8 +74,9 @@ pub fn check(
                     translations,
                 };
                 if matches!(extension, "json" | "yaml" | "yml" | "toml") {
-                    normalize(&catalog, extension, fix, reporter);
+                    normalize(&catalog, extension, options.fix, reporter);
                 }
+                style::check(&catalog, options, reporter);
                 catalogs.insert(path, catalog);
             }
             Err(error) => {

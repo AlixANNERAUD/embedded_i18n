@@ -355,6 +355,50 @@ fn deny_warnings_turns_unused_keys_into_failure() {
 }
 
 #[test]
+fn checks_the_key_style_only_on_request() {
+    let directory = tempfile::tempdir().unwrap();
+    fixture(
+        directory.path(),
+        "",
+        "i18n!(); fn sample() { t!(\"menu.open\"); t!(\"Title\"); t!(\"menu.File\"); t!(\"menu\"); t!(\"menu.File.open\"); }",
+        &[(
+            "en.json",
+            r#"{"Title":"T","menu":"M","menu.File":"F","menu.File.open":"O","menu.open":"Open"}"#,
+        )],
+    );
+    let output = check(directory.path(), &[]);
+    assert!(!codes(&output).contains(&"key-style".to_string()));
+
+    let output = check(directory.path(), &["--enable", "key-style"]);
+    assert_eq!(output.status.code(), Some(0));
+    let keys: Vec<_> = diagnostics(&output)
+        .into_iter()
+        .filter(|entry| entry["code"] == "key-style")
+        .map(|entry| entry["key"].as_str().unwrap().to_owned())
+        .collect();
+    // `menu` is one segment and a group. `menu.File` is a group too.
+    assert_eq!(
+        keys,
+        [
+            "Title",
+            "menu",
+            "menu",
+            "menu.File",
+            "menu.File",
+            "menu.File.open"
+        ]
+    );
+
+    let output = check(
+        directory.path(),
+        &["--enable", "key-style", "--deny", "key-style"],
+    );
+    assert_eq!(output.status.code(), Some(1));
+    let output = check(directory.path(), &["--enable", "unknown"]);
+    assert_eq!(output.status.code(), Some(2));
+}
+
+#[test]
 fn reports_missing_keys_and_scans_nested_translation_calls() {
     let directory = tempfile::tempdir().unwrap();
     fixture(

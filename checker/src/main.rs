@@ -8,15 +8,17 @@ mod canonical;
 mod catalogs;
 mod messages;
 mod source;
+mod style;
 mod workspace;
 
-const USAGE: &str = "Usage: cargo i18n check [--manifest-path PATH] [--format human|json] [--fix] [--deny warnings|CODE]";
+const USAGE: &str = "Usage: cargo i18n check [--manifest-path PATH] [--format human|json] [--fix] [--enable CODE] [--deny warnings|CODE]";
 
 #[derive(Default)]
 struct Options {
     manifest: Option<PathBuf>,
     json: bool,
     fix: bool,
+    enable: BTreeSet<String>,
     deny: BTreeSet<String>,
 }
 
@@ -46,6 +48,17 @@ impl Options {
                             return Err("--deny requires warnings or a diagnostic code".into());
                         }
                         options.deny.insert(code);
+                    }
+                    Some("--enable") => {
+                        let code = arguments.next();
+                        let code = code
+                            .as_deref()
+                            .and_then(|value| value.to_str())
+                            .filter(|code| style::OPTIONAL.contains(code))
+                            .ok_or_else(|| {
+                                format!("--enable requires one of {}", style::OPTIONAL.join(", "))
+                            })?;
+                        options.enable.insert(code.to_owned());
                     }
                     Some("--format") => {
                         match arguments.next().as_deref().and_then(|value| value.to_str()) {

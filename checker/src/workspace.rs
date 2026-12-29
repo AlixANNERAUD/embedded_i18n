@@ -150,7 +150,7 @@ fn check_package(
             &group.configurations,
             &group.calls,
             &unused_allow_list,
-            options.fix,
+            options,
             &mut reporter,
         );
     }
