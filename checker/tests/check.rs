@@ -480,6 +480,23 @@ fn supports_human_output_manifest_paths_and_code_denials() {
 }
 
 #[test]
+fn keeps_a_catalog_with_a_member_given_twice() {
+    let directory = tempfile::tempdir().unwrap();
+    let catalog = r#"{"hello":"Hello","hello":"Hi"}"#;
+    fixture(
+        directory.path(),
+        "",
+        "i18n!(); fn sample() { t!(\"hello\"); }",
+        &[("en.json", catalog)],
+    );
+    let output = check(directory.path(), &["--fix"]);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(codes(&output).contains(&"catalog-format".to_string()));
+    let kept = fs::read_to_string(directory.path().join("locales/en.json")).unwrap();
+    assert_eq!(kept, catalog);
+}
+
+#[test]
 fn reports_source_parse_errors() {
     let directory = tempfile::tempdir().unwrap();
     fixture(
