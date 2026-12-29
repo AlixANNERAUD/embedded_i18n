@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## [0.2.2](https://github.com/AlixANNERAUD/embedded_i18n/compare/v0.2.1...v0.2.2) - 2026-12-29
+
+### Added
+
+- *(checker)* add an optional key style check ([#85](https://github.com/AlixANNERAUD/embedded_i18n/pull/85))
+- *(checker)* add an optional French typography check ([#86](https://github.com/AlixANNERAUD/embedded_i18n/pull/86))
+
+### Documentation
+
+- link the project page ([#79](https://github.com/AlixANNERAUD/embedded_i18n/pull/79))
+
+### Fixed
+
+- *(checker)* follow t! through a re-exported path ([#83](https://github.com/AlixANNERAUD/embedded_i18n/pull/83))
+- *(checker)* compare each plural form with the source other form ([#84](https://github.com/AlixANNERAUD/embedded_i18n/pull/84))
+- *(catalog)* reject a JSON member given twice ([#87](https://github.com/AlixANNERAUD/embedded_i18n/pull/87))
+
+### Miscellaneous
+
+- compare the catalog version with the workspace version ([#81](https://github.com/AlixANNERAUD/embedded_i18n/pull/81))
+
 ## [0.2.1](https://github.com/AlixANNERAUD/embedded_i18n/compare/v0.2.0...v0.2.1) - 2026-12-02
 
 ### Added
