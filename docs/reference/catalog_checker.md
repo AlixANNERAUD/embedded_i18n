@@ -53,6 +53,7 @@ The checker runs these checks only with `--enable`. Each one reports a warning. 
 
 | Code | Condition |
 | --- | --- |
+| `french-typography` | A text of a `fr` or `fr-FR` catalog breaks a French typography rule: U+00A0 before `: ; ! ?` and inside `« »`, the apostrophe `’`, and no `"`. U+202F is not accepted, because many embedded fonts have no glyph for it. A placeholder, a backtick code span and a URL count as one word. |
 | `key-style` | A key is not dotted lowercase snake_case, such as `menu.open_file`: two segments or more, each `[a-z][a-z0-9_]*`. Or a key is both a message and a group, such as `menu.open` with `menu.open.title`. |
 
 ## Exit codes

@@ -6,6 +6,7 @@ use serde::Serialize;
 
 mod canonical;
 mod catalogs;
+mod french;
 mod messages;
 mod source;
 mod style;

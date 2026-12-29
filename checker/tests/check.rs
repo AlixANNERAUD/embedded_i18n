@@ -399,6 +399,33 @@ fn checks_the_key_style_only_on_request() {
 }
 
 #[test]
+fn checks_french_typography_only_on_request() {
+    let directory = tempfile::tempdir().unwrap();
+    fixture(
+        directory.path(),
+        "",
+        "i18n!(); fn sample() { t!(\"error\"); }",
+        &[
+            ("en.json", "{\n  \"error\": \"It's wrong: stop\"\n}\n"),
+            ("fr.json", "{\n  \"error\": \"L'erreur : stop\"\n}\n"),
+            ("fr-CA.json", "{\n  \"error\": \"L'erreur\"\n}\n"),
+        ],
+    );
+    let output = check(directory.path(), &[]);
+    assert!(diagnostics(&output).is_empty(), "{output:?}");
+
+    let output = check(directory.path(), &["--enable", "french-typography"]);
+    assert_eq!(output.status.code(), Some(0));
+    let diagnostics = diagnostics(&output);
+    assert_eq!(diagnostics.len(), 2, "{diagnostics:?}");
+    for entry in diagnostics {
+        assert_eq!(entry["code"], "french-typography");
+        assert_eq!(entry["locale"], "fr");
+        assert_eq!(entry["key"], "error");
+    }
+}
+
+#[test]
 fn reports_missing_keys_and_scans_nested_translation_calls() {
     let directory = tempfile::tempdir().unwrap();
     fixture(
